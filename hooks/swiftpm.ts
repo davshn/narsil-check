@@ -23,10 +23,11 @@ export function canonicalUrl(url: string): string {
 }
 
 // Whether a package URL is a remote git address git can only read as one:
-// https://, ssh:// or scp-like user@host:path, its user and host starting
-// with a letter or digit. An option (--upload-pack=...), a local or UNC
-// path, file://, http:// or another transport is not.
-const HTTPS_OR_SSH = /^(?:https|ssh):\/\/(?:[A-Za-z0-9_][\w.-]*@)?[A-Za-z0-9][\w.-]*(?::\d+)?\/[^\s\\]+$/
+// https://, ssh://, git:// or scp-like user@host:path, its user and host
+// starting with a letter or digit. An option (--upload-pack=...), a local or
+// UNC path, a drive (C:/repo), host:path with no user, file://, http:// or
+// another transport is not.
+const HTTPS_OR_SSH = /^(?:https|ssh|git):\/\/(?:[A-Za-z0-9_%][\w.%~-]*(?::[^@\s/\\]*)?@)?[A-Za-z0-9][\w.-]*(?::\d+)?\/[^\s\\]+$/
 const SCP_LIKE = /^[A-Za-z0-9_][\w.-]*@[A-Za-z0-9][\w.-]*:[^\s\\]+$/
 
 export function isRemoteUrl(url: string): boolean {

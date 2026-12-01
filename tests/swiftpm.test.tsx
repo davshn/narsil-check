@@ -139,12 +139,12 @@ requirement = {
 kind = upToNextMajorVersion;
 minimumVersion = 1.0.0;
 };`
-  const hostile = ['--upload-pack=touch pwned; git-upload-pack', '-oProxyCommand=calc', '//attacker/share/repo.git', '\\attacker\share\repo.git', 'file:///tmp/repo.git', '/tmp/repo.git', '../repo', 'ext::sh -c touch% pwned', 'http://intranet/repo.git', 'ssh://-oProxyCommand=calc/repo', 'git@-oProxyCommand=calc:repo']
+  const hostile = ['--upload-pack=touch pwned; git-upload-pack', '-oProxyCommand=calc', '//attacker/share/repo.git', String.raw`\\attacker\share\repo.git`, 'C:/repo.git', 'host:owner/repo','file:///tmp/repo.git', '/tmp/repo.git', '../repo', 'ext::sh -c touch% pwned', 'http://intranet/repo.git', 'ssh://-oProxyCommand=calc/repo', 'git@-oProxyCommand=calc:repo']
   for (const url of hostile) {
     expect(parsePackageSwift(swift(url), 'Package.swift')).toEqual([])
     expect(parsePbxproj(xcode(url), 'App.xcodeproj/project.pbxproj')).toEqual([])
   }
-  const remote = ['https://github.com/apple/swift-nio.git', 'ssh://git@github.com/apple/swift-nio.git', 'ssh://git@example.com:2222/team/kit', 'git@github.com:apple/swift-nio.git']
+  const remote = ['https://github.com/apple/swift-nio.git', 'ssh://git@github.com/apple/swift-nio.git', 'ssh://git@example.com:2222/team/kit', 'git@github.com:apple/swift-nio.git', 'https://ci:token@git.example.com/org/kit.git', 'git://git.example.com/org/kit.git']
   for (const url of remote) {
     expect(parsePackageSwift(swift(url), 'Package.swift').map(d => d.spec)).toEqual(['1.0.0'])
     expect(parsePbxproj(xcode(url), 'App.xcodeproj/project.pbxproj').map(d => d.spec)).toEqual(['1.0.0'])
