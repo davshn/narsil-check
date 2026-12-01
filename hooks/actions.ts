@@ -44,7 +44,7 @@ export const ACTIONS: Adapter = {
   lockfiles: [],
   parse: parseWorkflows,
   latestUrl: urlOf,
-  latestCommand: name => ['git', 'ls-remote', '--tags', '--refs', urlOf(name)],
+  latestCommand: name => ['git', 'ls-remote', '--tags', '--refs', '--', urlOf(name)],
   // Only whole versions: v8 and v8.4 are moving tags over the latest v8.4.x.
   latestOf: stdout =>
     latestTag(
@@ -54,7 +54,7 @@ export const ACTIONS: Adapter = {
         .join('\n'),
     ),
   // The tag, bare or with a v, and what an annotated tag points at (^{}).
-  pinCommand: u => ['git', 'ls-remote', '--tags', urlOf(u.name), ...[`v${u.latest}`, u.latest].flatMap(tag => [`refs/tags/${tag}`, `refs/tags/${tag}^{}`])],
+  pinCommand: u => ['git', 'ls-remote', '--tags', '--', urlOf(u.name), ...[`v${u.latest}`, u.latest].flatMap(tag => [`refs/tags/${tag}`, `refs/tags/${tag}^{}`])],
   pinOf: stdout => {
     const lines = stdout.split(/\r?\n/).filter(Boolean)
     const line = lines.find(l => l.endsWith('^{}')) ?? lines[0]
