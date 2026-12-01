@@ -57,7 +57,8 @@ test('the latest release is the highest whole version tag, never a moving v8 or 
 
 test('a new tag reads as the commit it points at, through an annotated tag too', () => {
   const u = up('actions/setup-java', '6.1.0', '6.2.0')
-  expect(ACTIONS.pinCommand?.(u)).toEqual(['git', 'ls-remote', '--tags', 'https://github.com/actions/setup-java', 'refs/tags/v6.2.0', 'refs/tags/v6.2.0^{}', 'refs/tags/6.2.0', 'refs/tags/6.2.0^{}'])
+  expect(ACTIONS.pinCommand?.(u)).toEqual(['git', 'ls-remote', '--tags', '--', 'https://github.com/actions/setup-java', 'refs/tags/v6.2.0', 'refs/tags/v6.2.0^{}', 'refs/tags/6.2.0', 'refs/tags/6.2.0^{}'])
+  expect(ACTIONS.latestCommand?.('actions/setup-java')).toEqual(['git', 'ls-remote', '--tags', '--refs', '--', 'https://github.com/actions/setup-java'])
   const tag = 'd4ca2e3147b409459955613c152220f4db848ee1'
   expect(ACTIONS.pinOf?.(`${NEW_SETUP_JAVA}\trefs/tags/v6.2.0\n`, u)).toBe(NEW_SETUP_JAVA)
   expect(ACTIONS.pinOf?.(`${tag}\trefs/tags/v6.2.0\n${NEW_SETUP_JAVA}\trefs/tags/v6.2.0^{}\n`, u)).toBe(NEW_SETUP_JAVA)
@@ -106,10 +107,10 @@ function workflows(on: On, tags: Record<string, string[]>, commits: Record<strin
   on('process.run', (_, e) => {
     const done = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
     if (e.argv[1] === 'ls-files') return done(e.argv.some(arg => arg.includes('workflows')) ? `${PATH}\n` : '')
-    if (e.argv[1] === 'ls-remote' && e.argv[3] === '--refs') return done((tags[e.argv[4] as string] ?? []).map((t, i) => `${i}\trefs/tags/${t}`).join('\n'))
+    if (e.argv[1] === 'ls-remote' && e.argv[3] === '--refs') return done((tags[e.argv[5] as string] ?? []).map((t, i) => `${i}\trefs/tags/${t}`).join('\n'))
     if (e.argv[1] === 'ls-remote') {
-      const commit = commits[e.argv[3] as string]
-      return commit ? done(`${commit}\t${e.argv[4]}\n`) : done('')
+      const commit = commits[e.argv[4] as string]
+      return commit ? done(`${commit}\t${e.argv[5]}\n`) : done('')
     }
     return done('', e.argv[0] === 'git' ? 1 : 0)
   })

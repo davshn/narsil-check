@@ -127,8 +127,28 @@ test('the latest is the highest plain release tag, without its v', () => {
   const lsRemote = ['a\trefs/tags/1.8.0', 'b\trefs/tags/v1.8.2', 'c\trefs/tags/2.0.0-beta.1', 'd\trefs/tags/1.10.0', 'e\trefs/tags/nightly'].join('\n')
   expect(latestTag(lsRemote)).toBe('1.10.0')
   expect(latestTag('')).toBeUndefined()
-  expect(SWIFTPM.latestCommand?.('https://github.com/apple/swift-nio')).toEqual(['git', 'ls-remote', '--tags', '--refs', 'https://github.com/apple/swift-nio'])
+  expect(SWIFTPM.latestCommand?.('https://github.com/apple/swift-nio')).toEqual(['git', 'ls-remote', '--tags', '--refs', '--', 'https://github.com/apple/swift-nio'])
   expect(SWIFTPM.repoUrlFor?.('https://github.com/apple/swift-nio')).toBe('https://github.com/apple/swift-nio')
+})
+
+test('a package whose URL is not a remote git address is left out, so git never reads it as an option or a path', () => {
+  const swift = (url: string) => `.package(url: "${url}", from: "1.0.0")`
+  const xcode = (url: string) => `isa = XCRemoteSwiftPackageReference;
+repositoryURL = "${url}";
+requirement = {
+kind = upToNextMajorVersion;
+minimumVersion = 1.0.0;
+};`
+  const hostile = ['--upload-pack=touch pwned; git-upload-pack', '-oProxyCommand=calc', '//attacker/share/repo.git', String.raw`\\attacker\share\repo.git`, 'C:/repo.git', 'host:owner/repo','file:///tmp/repo.git', '/tmp/repo.git', '../repo', 'ext::sh -c touch% pwned', 'http://intranet/repo.git', 'ssh://-oProxyCommand=calc/repo', 'git@-oProxyCommand=calc:repo']
+  for (const url of hostile) {
+    expect(parsePackageSwift(swift(url), 'Package.swift')).toEqual([])
+    expect(parsePbxproj(xcode(url), 'App.xcodeproj/project.pbxproj')).toEqual([])
+  }
+  const remote = ['https://github.com/apple/swift-nio.git', 'ssh://git@github.com/apple/swift-nio.git', 'ssh://git@example.com:2222/team/kit', 'git@github.com:apple/swift-nio.git', 'https://ci:token@git.example.com/org/kit.git', 'git://git.example.com/org/kit.git']
+  for (const url of remote) {
+    expect(parsePackageSwift(swift(url), 'Package.swift').map(d => d.spec)).toEqual(['1.0.0'])
+    expect(parsePbxproj(xcode(url), 'App.xcodeproj/project.pbxproj').map(d => d.spec)).toEqual(['1.0.0'])
+  }
 })
 
 test('the import pattern matches the module whatever its capitals', () => {
@@ -202,7 +222,7 @@ function swiftPackage(on: On, tags: Record<string, string[]>, setup: Setup = {})
     if (setup.hung?.some(tool => e.argv[0] === tool || e.argv[0] === `${tool}.cmd`)) return { deny: 'timed out' }
     const done = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
     // git ls-remote answers each package's tags; no other git repository.
-    if (e.argv[1] === 'ls-remote') return done((tags[e.argv[4] as string] ?? []).map((t, i) => `${i}\trefs/tags/${t}`).join('\n'))
+    if (e.argv[1] === 'ls-remote') return done((tags[e.argv[5] as string] ?? []).map((t, i) => `${i}\trefs/tags/${t}`).join('\n'))
     if (e.argv[1] === 'ls-files') return done(setup.tracked && e.argv.some(arg => arg.includes('pbxproj')) ? setup.tracked : '')
     return done('', e.argv[0] === 'git' ? 1 : 0)
   })

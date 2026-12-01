@@ -22,6 +22,19 @@ export function canonicalUrl(url: string): string {
   return trimmed.replace(/^(\w+:\/\/)([^/]+)/, (_, scheme: string, host: string) => `${scheme}${host.toLowerCase()}`)
 }
 
+// Whether a package URL is a remote git address git can only read as one:
+// https://, ssh://, git:// or scp-like user@host:path, its user and host
+// starting with a letter or digit. An option (--upload-pack=...), a local or
+// UNC path, a drive (C:/repo), host:path with no user, file://, http:// or
+// another transport is not.
+const HTTPS_OR_SSH = /^(?:https|ssh|git):\/\/(?:[A-Za-z0-9_%][\w.%~-]*(?::[^@\s/\\]*)?@)?[A-Za-z0-9][\w.-]*(?::\d+)?\/[^\s\\]+$/
+const SCP_LIKE = /^[A-Za-z0-9_][\w.-]*@[A-Za-z0-9][\w.-]*:[^\s\\]+$/
+
+export function isRemoteUrl(url: string): boolean {
+  const trimmed = url.trim()
+  return HTTPS_OR_SSH.test(trimmed) || SCP_LIKE.test(trimmed)
+}
+
 // A package's short name: the last segment of its URL.
 export function packageName(url: string): string {
   return canonicalUrl(url).split('/').pop() ?? url
@@ -63,7 +76,7 @@ export function parsePackageSwift(text: string, path: string): Dep[] {
   for (const call of packageCalls(text)) {
     const url = /\burl\s*:\s*"([^"]+)"/.exec(call)?.[1]
     const minimum = minimumOf(call)
-    if (!url || !minimum) continue
+    if (!url || !minimum || !isRemoteUrl(url)) continue
     deps.push({ name: canonicalUrl(url), spec: minimum, isDev: false, display: packageName(url), source: `file:${path}`, ...(/\bexact\s*:|\.exact\s*\(/.test(call) ? { isExact: true } : {}) })
   }
   return deps
@@ -76,7 +89,7 @@ export function parsePbxproj(text: string, path: string): Dep[] {
   for (const m of text.matchAll(/isa\s*=\s*XCRemoteSwiftPackageReference;\s*repositoryURL\s*=\s*"?([^";]+)"?;\s*requirement\s*=\s*\{([^}]*)\}/g)) {
     const url = m[1] as string
     const requirement = m[2] as string
-    if (/kind\s*=\s*(branch|revision)\b/.test(requirement)) continue
+    if (/kind\s*=\s*(branch|revision)\b/.test(requirement) || !isRemoteUrl(url)) continue
     const minimum = /(?:minimumVersion|version)\s*=\s*"?([0-9][^";]*)"?;/.exec(requirement)?.[1]
     if (minimum) deps.push({ name: canonicalUrl(url), spec: minimum, isDev: false, display: packageName(url), source: `file:${path}`, ...(/kind\s*=\s*exactVersion\b/.test(requirement) ? { isExact: true } : {}) })
   }
@@ -165,7 +178,7 @@ export const SWIFTPM: Adapter = {
   lockfiles: [RESOLVED],
   parse: parseSwiftpm,
   latestUrl: name => name,
-  latestCommand: name => ['git', 'ls-remote', '--tags', '--refs', name],
+  latestCommand: name => ['git', 'ls-remote', '--tags', '--refs', '--', name],
   // A package is a git repository: on GitHub, when its release for the tag
   // was published (the tag spelled bare or with a v), a date GitHub sets and
   // the author cannot backdate as a commit's. A tag with no release, or a

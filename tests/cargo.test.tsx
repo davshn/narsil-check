@@ -106,6 +106,18 @@ test('a bare Cargo requirement is a caret range', () => {
   expect(cargoSpecFor('=1.34.0', '1.40.1')).toBe('=1.40.1')
 })
 
+test('a TOML key named __proto__ is the table\'s own key and never reaches Object.prototype', () => {
+  const t = parseToml(['z = { __proto__ = { d = true } }', '[__proto__]', 'a = true', '[[x.__proto__]]', 'b = true', '[y]', '__proto__.c = true'].join('\n'))
+  const probe = {} as Record<string, unknown>
+  expect([probe.a, probe.b, probe.c, probe.d]).toEqual([undefined, undefined, undefined, undefined])
+  const own = (table: unknown, key: string) => Object.getOwnPropertyDescriptor(table, key)?.value
+  expect(own(t, '__proto__')).toEqual({ a: true })
+  expect(own(t.x, '__proto__')).toEqual([{ b: true }])
+  expect(own(t.y, '__proto__')).toEqual({ c: true })
+  expect(own(t.z, '__proto__')).toEqual({ d: true })
+  expect(Object.getPrototypeOf(t)).toBe(Object.prototype)
+})
+
 test('Cargo.toml and Cargo.lock give each crate and the version it resolved to', () => {
   expect(parseCargo({ 'Cargo.toml': CARGO_TOML, 'Cargo.lock': CARGO_LOCK })).toEqual([
     { name: 'serde', spec: '1.0.100', isDev: false, installed: '1.0.150' },

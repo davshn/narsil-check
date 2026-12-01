@@ -164,17 +164,27 @@ function unescape(text: string): string {
   })
 }
 
+// A key the file writes is always the table's own: read and set without the
+// prototype, so `[__proto__]` is a table named so and never Object.prototype.
+function own(table: TomlTable, key: string): TomlValue | undefined {
+  return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined
+}
+
+function put(table: TomlTable, key: string, value: TomlValue): void {
+  Object.defineProperty(table, key, { value, writable: true, enumerable: true, configurable: true })
+}
+
 function tableAt(root: TomlTable, path: string[]): TomlTable {
   let t = root
   for (const part of path) {
-    const next = t[part]
+    const next = own(t, part)
     if (Array.isArray(next)) {
       const last = next[next.length - 1]
       t = (last && typeof last === 'object' && !Array.isArray(last) ? last : {}) as TomlTable
     } else if (next && typeof next === 'object') t = next
     else {
       const made: TomlTable = {}
-      t[part] = made
+      put(t, part, made)
       t = made
     }
   }
@@ -184,15 +194,16 @@ function tableAt(root: TomlTable, path: string[]): TomlTable {
 function appendTable(root: TomlTable, path: string[]): TomlTable {
   const parent = tableAt(root, path.slice(0, -1))
   const last = path[path.length - 1] as string
-  const list = Array.isArray(parent[last]) ? (parent[last] as TomlValue[]) : []
-  parent[last] = list
+  const existing = own(parent, last)
+  const list = Array.isArray(existing) ? existing : []
+  put(parent, last, list)
   const made: TomlTable = {}
   list.push(made)
   return made
 }
 
 function setPath(table: TomlTable, path: string[], value: TomlValue): void {
-  tableAt(table, path.slice(0, -1))[path[path.length - 1] as string] = value
+  put(tableAt(table, path.slice(0, -1)), path[path.length - 1] as string, value)
 }
 
 // A table's own value at `key`, when it is a table.
